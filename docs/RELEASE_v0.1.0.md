@@ -40,15 +40,18 @@ O **Ginsu PDF v0.1.0** reúne em um único aplicativo desktop rápido (motor C/C
 - **Scanner WIA → PDF:** detecção nativa no Windows, acesso às propriedades do driver do scanner, suporte a ADF/frente e verso e botão **Salvar e Enviar para OCR**.
 - **Imprimir PDF:** impressão direta com escolha de impressora, cópias, intervalo, frente/verso e ajuste à página.
 
-### 🎨 Personalização & Segurança
+### 🎨 Personalização, Produtividade & Segurança
 - **Tema Claro e Escuro** + seletor de **cor de destaque dos botões** (8 presets + cor personalizada).
+- **Drag & Drop global:** arraste e solte PDFs ou imagens em qualquer área da janela principal.
+- **Memória inteligente de pastas:** lembra automaticamente a última pasta de abertura de arquivos e a última pasta de saída, além de permitir fixar uma **pasta de saída padrão** em *Configurações*.
 - **Proteção de arquivos:** nunca sobrescreve o PDF original por padrão; processamento em segundo plano com barra de progresso, cancelamento e atalho para abrir a pasta de destino.
 
 ---
 
 ## Downloads e Documentação
 
-- **Executável Windows (portátil, não requer Python instalado):** `Ginsu PDF 0.1.0.exe` (anexado nos *Assets* desta release)
+- **Instalador Windows (recomendado — cria atalhos no Menu Iniciar, Área de Trabalho e inclui o Manual PDF):** `Ginsu PDF Setup 0.1.0.exe`
+- **Executável Windows portátil (não requer instalação nem Python):** `Ginsu PDF 0.1.0.exe`
 - **Manual Oficial do Usuário (PDF diagramado com capturas reais):** [`docs/Manual-Ginsu-PDF.pdf`](https://github.com/marcioandrei/ginsu-pdf/blob/main/docs/Manual-Ginsu-PDF.pdf)
 
 ### Requisitos Opcionais

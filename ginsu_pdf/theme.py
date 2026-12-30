@@ -43,6 +43,8 @@ class AppSettings:
     ocr_languages: str = "por+eng"
     split_keywords: list[str] = field(default_factory=lambda: list(DEFAULT_SPLIT_KEYWORDS))
     default_output_dir: str = ""
+    last_open_dir: str = ""
+    last_output_dir: str = ""
     never_overwrite: bool = True
 
 
@@ -97,6 +99,8 @@ def load_settings() -> AppSettings:
             ocr_languages=str(data.get("ocr_languages", "por+eng") or "por+eng"),
             split_keywords=[str(k) for k in keywords if str(k).strip()],
             default_output_dir=str(data.get("default_output_dir", "")),
+            last_open_dir=str(data.get("last_open_dir", "")),
+            last_output_dir=str(data.get("last_output_dir", "")),
             never_overwrite=bool(data.get("never_overwrite", True)),
         )
     except Exception:
@@ -110,6 +114,49 @@ def save_settings(settings: AppSettings) -> None:
             json.dumps(asdict(settings), indent=2, ensure_ascii=False),
             encoding="utf-8",
         )
+    except Exception:
+        pass
+
+
+def get_preferred_open_dir() -> str:
+    """Retorna a última pasta usada para abrir arquivos (se ainda existir)."""
+    s = load_settings()
+    if s.last_open_dir and Path(s.last_open_dir).is_dir():
+        return s.last_open_dir
+    return ""
+
+
+def remember_open_dir(file_or_dir: str | Path) -> None:
+    """Salva a pasta de origem do último arquivo aberto."""
+    try:
+        p = Path(file_or_dir)
+        folder = p if p.is_dir() else p.parent
+        if folder.is_dir():
+            s = load_settings()
+            s.last_open_dir = str(folder)
+            save_settings(s)
+    except Exception:
+        pass
+
+
+def get_preferred_output_dir(fallback_dir: str | Path | None = None) -> str:
+    """Prioridade: pasta padrão configurada -> última pasta de saída -> pasta fallback -> última de abertura."""
+    s = load_settings()
+    for cand in (s.default_output_dir, s.last_output_dir, str(fallback_dir or ""), s.last_open_dir):
+        if cand and Path(cand).is_dir():
+            return str(Path(cand))
+    return ""
+
+
+def remember_output_dir(file_or_dir: str | Path) -> None:
+    """Salva a última pasta de saída usada pelo usuário."""
+    try:
+        p = Path(file_or_dir)
+        folder = p if p.is_dir() else p.parent
+        if folder.is_dir():
+            s = load_settings()
+            s.last_output_dir = str(folder)
+            save_settings(s)
     except Exception:
         pass
 

@@ -27,7 +27,8 @@ from PySide6.QtWidgets import (
 
 from ginsu_pdf.app_info import APP_NAME
 from ginsu_pdf.icons import svg_icon
-from ginsu_pdf.theme import ThemeMode, get_palette
+from ginsu_pdf.theme import ThemeMode, get_palette, remember_open_dir
+from ginsu_pdf.ui.widgets import pick_open_files
 
 
 class _PdfPageCanvas(QWidget):
@@ -414,9 +415,9 @@ class FloatingPdfViewer(QDialog):
         self._render_current_page()
 
     def _pick_pdf(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Abrir PDF para visualização", "", "Arquivos PDF (*.pdf)")
-        if path:
-            self.load_pdf(path, 0)
+        paths = pick_open_files(self, "Abrir PDF para visualização", "Arquivos PDF (*.pdf)", multiple=False)
+        if paths:
+            self.load_pdf(paths[0], 0)
 
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
         delta = event.angleDelta().y()
@@ -429,10 +430,16 @@ class FloatingPdfViewer(QDialog):
         if event.mimeData().hasUrls():
             event.acceptProposedAction()
 
+    def dragMoveEvent(self, event) -> None:  # noqa: N802
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+
     def dropEvent(self, event) -> None:  # noqa: N802
         for u in event.mimeData().urls():
             p = u.toLocalFile()
             if p.lower().endswith(".pdf"):
+                remember_open_dir(p)
+                event.acceptProposedAction()
                 self.load_pdf(p, 0)
                 break
 

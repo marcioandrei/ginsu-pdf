@@ -39,6 +39,7 @@ from ginsu_pdf.ui.widgets import (
     DropZone,
     ProgressBarRow,
     ToolHeader,
+    pick_save_pdf,
     show_output_success_dialog,
 )
 from ginsu_pdf.ui.workers import FunctionWorker
@@ -320,7 +321,7 @@ class IoView(QWidget):
         if not self._scanned_images:
             QMessageBox.warning(self, "Sem páginas", "Digitalize ao menos uma página antes de salvar o PDF.")
             return
-        dest, _ = QFileDialog.getSaveFileName(self, "Salvar PDF digitalizado", "documento_digitalizado.pdf", "Arquivos PDF (*.pdf)")
+        dest = pick_save_pdf(self, "Salvar PDF digitalizado", "documento_digitalizado.pdf")
         if not dest:
             return
         try:

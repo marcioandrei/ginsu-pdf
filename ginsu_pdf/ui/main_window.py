@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -26,6 +28,7 @@ from ginsu_pdf.theme import (
     build_stylesheet,
     get_palette,
     load_settings,
+    remember_open_dir,
     save_settings,
 )
 from ginsu_pdf.ui.pdf_viewer import FloatingPdfViewer
@@ -57,6 +60,7 @@ class MainWindow(QMainWindow):
         self._settings: AppSettings = load_settings()
         self._pdf_viewer: FloatingPdfViewer | None = None
         self.setWindowTitle(APP_TITLE)
+        self.setAcceptDrops(True)
         self.resize(1240, 800)
         self.setMinimumSize(980, 660)
 
@@ -342,8 +346,68 @@ class MainWindow(QMainWindow):
     def _on_settings_saved(self, settings: AppSettings) -> None:
         self._settings = settings
         self.split_view.sync_keywords(settings.split_keywords)
+        self.split_view.sync_output_dir(settings.default_output_dir)
+        self.pages_view.sync_output_dir(settings.default_output_dir)
+        self.convert_view.sync_output_dir(settings.default_output_dir)
         self.optimize_view.sync_ocr_suffix(settings.ocr_suffix)
 
     def _send_pdf_to_ocr(self, pdf_path: str) -> None:
         self._select_nav("ocr")
         self.optimize_view._on_file_loaded([pdf_path])
+
+    # ------------------------------------------------------------------
+    # Drag & Drop global em toda a janela principal
+    # ------------------------------------------------------------------
+
+    def _valid_dropped_files(self, mime_data) -> list[str]:
+        if not mime_data.hasUrls():
+            return []
+        return [u.toLocalFile() for u in mime_data.urls() if u.isLocalFile() and Path(u.toLocalFile()).is_file()]
+
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802
+        if self._valid_dropped_files(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dragMoveEvent(self, event: QDragMoveEvent) -> None:  # noqa: N802
+        if self._valid_dropped_files(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dropEvent(self, event: QDropEvent) -> None:  # noqa: N802
+        paths = self._valid_dropped_files(event.mimeData())
+        if not paths:
+            event.ignore()
+            return
+        event.acceptProposedAction()
+        remember_open_dir(paths[0])
+
+        pdf_paths = [p for p in paths if p.lower().endswith(".pdf")]
+        img_exts = (".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".bmp")
+        img_paths = [p for p in paths if p.lower().endswith(img_exts)]
+
+        current = self.stack.currentWidget()
+        if current is self.merge_view:
+            if self.merge_view.tabs.currentIndex() == 1 and img_paths:
+                self.merge_view._add_imgs(img_paths)
+            elif pdf_paths:
+                self.merge_view._add_pdfs(pdf_paths)
+            elif img_paths:
+                self.merge_view.select_tab(1)
+                self.merge_view._add_imgs(img_paths)
+            return
+
+        if pdf_paths:
+            if current is self.io_view:
+                self.io_view.select_tab(1)
+                self.io_view._on_print_file_loaded([pdf_paths[0]])
+            elif hasattr(current, "_on_file_loaded"):
+                current._on_file_loaded([pdf_paths[0]])
+            else:
+                self._select_nav("split")
+                self.split_view._on_file_loaded([pdf_paths[0]])
+        elif img_paths:
+            self._select_nav("img_to_pdf")
+            self.merge_view._add_imgs(img_paths)

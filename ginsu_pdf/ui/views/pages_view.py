@@ -22,12 +22,14 @@ from PySide6.QtWidgets import (
 
 from ginsu_pdf.core.organizer import extract_pages, remove_pages
 from ginsu_pdf.icons import svg_icon
-from ginsu_pdf.theme import ThemeMode, get_palette
+from ginsu_pdf.theme import ThemeMode, get_palette, get_preferred_output_dir, load_settings, remember_output_dir
 from ginsu_pdf.ui.widgets import (
     CardFrame,
     DropZone,
     ProgressBarRow,
     ToolHeader,
+    pick_output_dir,
+    pick_save_pdf,
     show_output_success_dialog,
 )
 from ginsu_pdf.ui.workers import FunctionWorker
@@ -108,7 +110,8 @@ class PagesView(QWidget):
         out_row = QHBoxLayout()
         lbl_out = QLabel("Pasta de saída:")
         lbl_out.setProperty("role", "subtitle")
-        self.edit_extract_out = QLineEdit()
+        s = load_settings()
+        self.edit_extract_out = QLineEdit(s.default_output_dir or s.last_output_dir)
         self.edit_extract_out.setPlaceholderText("Mesma pasta do arquivo original (subpasta _extraido)")
         self.btn_extract_dir = QPushButton("Escolher...")
         self.btn_extract_dir.clicked.connect(self._pick_extract_dir)
@@ -172,9 +175,13 @@ class PagesView(QWidget):
             QMessageBox.warning(self, "Erro ao abrir PDF", f"Não foi possível ler o arquivo:\n{exc}")
 
     def _pick_extract_dir(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Selecionar pasta de saída")
+        folder = pick_output_dir(self, "Selecionar pasta de saída", self.edit_extract_out.text().strip())
         if folder:
             self.edit_extract_out.setText(folder)
+
+    def sync_output_dir(self, default_dir: str) -> None:
+        if default_dir:
+            self.edit_extract_out.setText(default_dir)
 
     def _start_worker(self, worker: FunctionWorker, on_success) -> None:
         if self._worker is not None and self._worker.isRunning():
@@ -231,7 +238,12 @@ class PagesView(QWidget):
                 return
 
         src = Path(self._pdf_path)
-        out_dir = Path(self.edit_extract_out.text().strip()) if self.edit_extract_out.text().strip() else (src.parent / f"{src.stem}_extraido")
+        custom_out = self.edit_extract_out.text().strip()
+        if custom_out:
+            remember_output_dir(custom_out)
+            out_dir = Path(custom_out)
+        else:
+            out_dir = src.parent / f"{src.stem}_extraido"
 
         worker = FunctionWorker(
             extract_pages,
@@ -264,8 +276,7 @@ class PagesView(QWidget):
             QMessageBox.warning(self, "Páginas não informadas", "Informe as páginas que deseja remover (ex.: 2, 4-6).")
             return
         src = Path(self._pdf_path)
-        default_out = str(src.parent / f"{src.stem}_sem_paginas.pdf")
-        dest_path, _ = QFileDialog.getSaveFileName(self, "Salvar novo PDF", default_out, "Arquivos PDF (*.pdf)")
+        dest_path = pick_save_pdf(self, "Salvar novo PDF", f"{src.stem}_sem_paginas.pdf", fallback_dir=src.parent)
         if not dest_path:
             return
 

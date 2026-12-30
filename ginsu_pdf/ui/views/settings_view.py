@@ -81,13 +81,24 @@ class SettingsView(QWidget):
         lbl_dir = QLabel("Pasta padrão de exportação:")
         lbl_dir.setProperty("role", "subtitle")
         self.edit_out_dir = QLineEdit(settings.default_output_dir)
-        self.edit_out_dir.setPlaceholderText("Mesma pasta do PDF original")
+        self.edit_out_dir.setPlaceholderText("Deixe vazio para lembrar a última pasta de saída ou usar a pasta do PDF")
         self.btn_pick_dir = QPushButton("Escolher...")
         self.btn_pick_dir.clicked.connect(self._pick_dir)
+        self.btn_clear_dir = QPushButton("Limpar")
+        self.btn_clear_dir.clicked.connect(lambda: self.edit_out_dir.setText(""))
         row_dir.addWidget(lbl_dir)
         row_dir.addWidget(self.edit_out_dir, 1)
         row_dir.addWidget(self.btn_pick_dir)
+        row_dir.addWidget(self.btn_clear_dir)
         ocr_card.card_layout.addLayout(row_dir)
+
+        hint_dirs = QLabel(
+            "O Ginsu PDF memoriza automaticamente a última pasta de abertura de arquivos e a última pasta de saída. "
+            "Se uma pasta padrão for definida acima, ela terá prioridade."
+        )
+        hint_dirs.setProperty("role", "muted")
+        hint_dirs.setWordWrap(True)
+        ocr_card.card_layout.addWidget(hint_dirs)
 
         self.chk_never_overwrite = QCheckBox("Nunca sobrescrever o arquivo PDF original (criar sempre uma nova cópia)")
         self.chk_never_overwrite.setChecked(settings.never_overwrite)

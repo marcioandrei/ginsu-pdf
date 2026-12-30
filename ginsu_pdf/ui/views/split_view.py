@@ -45,8 +45,8 @@ from ginsu_pdf.core.splitter import (
     split_by_size,
 )
 from ginsu_pdf.icons import svg_icon
-from ginsu_pdf.theme import AppSettings, ThemeMode, get_palette
-from ginsu_pdf.ui.widgets import CardFrame, DropZone, PageThumbPreview, ToolHeader, open_folder_in_explorer
+from ginsu_pdf.theme import AppSettings, ThemeMode, get_palette, get_preferred_output_dir, remember_output_dir
+from ginsu_pdf.ui.widgets import CardFrame, DropZone, PageThumbPreview, ToolHeader, open_folder_in_explorer, pick_output_dir
 from ginsu_pdf.ui.workers import FunctionWorker
 
 
@@ -349,7 +349,8 @@ class SplitView(QWidget):
 
         lbl_out = QLabel("Pasta de saída:")
         lbl_out.setProperty("role", "subtitle")
-        self.edit_output = QLineEdit(settings.default_output_dir)
+        initial_out = settings.default_output_dir or settings.last_output_dir
+        self.edit_output = QLineEdit(initial_out)
         self.edit_output.setPlaceholderText("Mesma pasta do arquivo original (subpasta _dividido)")
         self.btn_browse_out = QPushButton("Escolher...")
         self.btn_browse_out.clicked.connect(self._choose_output_dir)
@@ -692,17 +693,25 @@ class SplitView(QWidget):
             self.lbl_count_estimate.setText(f"Estimativa ({self._total_pages} págs.): {qty} parte(s) (~{per_part} págs. cada)")
 
     def _choose_output_dir(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Selecionar pasta de saída")
+        folder = pick_output_dir(self, "Selecionar pasta de saída", self.edit_output.text().strip())
         if folder:
             self.edit_output.setText(folder)
 
     def _resolve_output_dir(self) -> Path:
         custom = self.edit_output.text().strip()
         if custom:
+            remember_output_dir(custom)
             return Path(custom)
+        pref = get_preferred_output_dir()
+        if pref and self._settings.default_output_dir:
+            return Path(pref)
         assert self._pdf_path is not None
         src = Path(self._pdf_path)
         return src.parent / f"{src.stem}_dividido"
+
+    def sync_output_dir(self, default_dir: str) -> None:
+        if default_dir:
+            self.edit_output.setText(default_dir)
 
     # ------------------------------------------------------------------
     # Análises em segundo plano (Páginas em Branco e Palavras-chave)

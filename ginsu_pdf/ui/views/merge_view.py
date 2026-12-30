@@ -28,6 +28,7 @@ from ginsu_pdf.ui.widgets import (
     DropZone,
     ProgressBarRow,
     ToolHeader,
+    pick_save_pdf,
     show_output_success_dialog,
 )
 from ginsu_pdf.ui.workers import FunctionWorker
@@ -245,8 +246,7 @@ class MergeView(QWidget):
         if len(paths) < 2:
             QMessageBox.warning(self, "Poucos arquivos", "Adicione ao menos 2 arquivos PDF para juntar.")
             return
-        default_out = str(Path(paths[0]).parent / "documentos_unidos.pdf")
-        dest_path, _ = QFileDialog.getSaveFileName(self, "Salvar PDF unido", default_out, "Arquivos PDF (*.pdf)")
+        dest_path = pick_save_pdf(self, "Salvar PDF unido", "documentos_unidos.pdf", fallback_dir=Path(paths[0]).parent)
         if not dest_path:
             return
         self._start_worker(FunctionWorker(merge_pdfs, paths, dest_path), "PDFs unidos")
@@ -256,8 +256,7 @@ class MergeView(QWidget):
         if not paths:
             QMessageBox.warning(self, "Sem imagens", "Adicione ao menos uma imagem na lista.")
             return
-        default_out = str(Path(paths[0]).parent / "imagens_unidas.pdf")
-        dest_path, _ = QFileDialog.getSaveFileName(self, "Salvar PDF das imagens", default_out, "Arquivos PDF (*.pdf)")
+        dest_path = pick_save_pdf(self, "Salvar PDF das imagens", "imagens_unidas.pdf", fallback_dir=Path(paths[0]).parent)
         if not dest_path:
             return
         size_map = {0: "original", 1: "a4_portrait", 2: "a4_landscape", 3: "letter"}

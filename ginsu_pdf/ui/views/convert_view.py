@@ -27,12 +27,13 @@ from ginsu_pdf.core.converter import (
     pdf_to_images,
 )
 from ginsu_pdf.icons import svg_icon
-from ginsu_pdf.theme import ThemeMode, get_palette
+from ginsu_pdf.theme import ThemeMode, get_palette, load_settings, remember_output_dir
 from ginsu_pdf.ui.widgets import (
     CardFrame,
     DropZone,
     ProgressBarRow,
     ToolHeader,
+    pick_output_dir,
     show_output_success_dialog,
 )
 from ginsu_pdf.ui.workers import FunctionWorker
@@ -77,7 +78,8 @@ class ConvertView(QWidget):
         out_row = QHBoxLayout()
         lbl_out = QLabel("Pasta de saída:")
         lbl_out.setProperty("role", "subtitle")
-        self.edit_out_dir = QLineEdit()
+        s = load_settings()
+        self.edit_out_dir = QLineEdit(s.default_output_dir or s.last_output_dir)
         self.edit_out_dir.setPlaceholderText("Mesma pasta do arquivo original (subpasta automática)")
         self.btn_pick_out = QPushButton("Escolher...")
         self.btn_pick_out.clicked.connect(self._pick_out_dir)
@@ -227,13 +229,18 @@ class ConvertView(QWidget):
             QMessageBox.warning(self, "Erro ao abrir PDF", f"Não foi possível ler o arquivo:\n{exc}")
 
     def _pick_out_dir(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Selecionar pasta de saída")
+        folder = pick_output_dir(self, "Selecionar pasta de saída", self.edit_out_dir.text().strip())
         if folder:
             self.edit_out_dir.setText(folder)
+
+    def sync_output_dir(self, default_dir: str) -> None:
+        if default_dir:
+            self.edit_out_dir.setText(default_dir)
 
     def _resolve_out_dir(self, suffix: str) -> Path:
         custom = self.edit_out_dir.text().strip()
         if custom:
+            remember_output_dir(custom)
             return Path(custom)
         assert self._pdf_path is not None
         src = Path(self._pdf_path)

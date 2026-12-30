@@ -30,6 +30,7 @@ from ginsu_pdf.ui.widgets import (
     DropZone,
     ProgressBarRow,
     ToolHeader,
+    pick_save_pdf,
     render_pdf_page_pixmap,
     show_output_success_dialog,
 )
@@ -465,8 +466,7 @@ class CropView(QWidget):
             return
 
         src = Path(self._pdf_path)
-        default_out = str(src.parent / f"{src.stem}_recortado.pdf")
-        dest_path, _ = QFileDialog.getSaveFileName(self, "Salvar PDF recortado", default_out, "Arquivos PDF (*.pdf)")
+        dest_path = pick_save_pdf(self, "Salvar PDF recortado", f"{src.stem}_recortado.pdf", fallback_dir=src.parent)
         if not dest_path:
             return
 

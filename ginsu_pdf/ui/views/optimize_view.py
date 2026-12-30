@@ -30,12 +30,13 @@ from ginsu_pdf.core.optimizer import (
     run_ocr_pdf,
 )
 from ginsu_pdf.icons import svg_icon
-from ginsu_pdf.theme import AppSettings, ThemeMode, get_palette
+from ginsu_pdf.theme import AppSettings, ThemeMode, get_palette, get_preferred_output_dir
 from ginsu_pdf.ui.widgets import (
     CardFrame,
     DropZone,
     ProgressBarRow,
     ToolHeader,
+    pick_save_pdf,
     show_output_success_dialog,
 )
 from ginsu_pdf.ui.workers import FunctionWorker
@@ -313,7 +314,8 @@ class OptimizeView(QWidget):
             return
         langs = self._collect_ocr_langs()
         suffix = self.edit_ocr_suffix.text().strip() or "_ocr"
-        out_dir = Path(self._pdf_path).parent
+        pref_out = get_preferred_output_dir(Path(self._pdf_path).parent)
+        out_dir = Path(pref_out) if pref_out else Path(self._pdf_path).parent
         worker = FunctionWorker(
             run_ocr_pdf,
             self._pdf_path,
@@ -342,8 +344,7 @@ class OptimizeView(QWidget):
             QMessageBox.warning(self, "Nenhum PDF", "Selecione um arquivo PDF primeiro.")
             return
         src = Path(self._pdf_path)
-        default_out = str(src.parent / f"{src.stem}_comprimido.pdf")
-        dest, _ = QFileDialog.getSaveFileName(self, "Salvar PDF comprimido", default_out, "Arquivos PDF (*.pdf)")
+        dest = pick_save_pdf(self, "Salvar PDF comprimido", f"{src.stem}_comprimido.pdf", fallback_dir=src.parent)
         if not dest:
             return
         profile = "web" if self.rad_comp_web.isChecked() else ("print" if self.rad_comp_print.isChecked() else "ebook")
@@ -377,8 +378,7 @@ class OptimizeView(QWidget):
             QMessageBox.warning(self, "Nenhum PDF", "Selecione um arquivo PDF primeiro.")
             return
         src = Path(self._pdf_path)
-        default_out = str(src.parent / f"{src.stem}_achatado.pdf")
-        dest, _ = QFileDialog.getSaveFileName(self, "Salvar PDF achatado", default_out, "Arquivos PDF (*.pdf)")
+        dest = pick_save_pdf(self, "Salvar PDF achatado", f"{src.stem}_achatado.pdf", fallback_dir=src.parent)
         if not dest:
             return
         mode = "forms" if self.rad_flat_forms.isChecked() else "raster"

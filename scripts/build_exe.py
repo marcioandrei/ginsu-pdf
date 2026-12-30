@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from PIL import Image
@@ -88,6 +89,7 @@ def build_executable(ico_path: Path) -> Path:
         "scipy",
     ]
 
+    work_dir = Path(tempfile.mkdtemp(prefix="ginsu_pyi_"))
     cmd = [
         sys.executable,
         "-m",
@@ -103,9 +105,9 @@ def build_executable(ico_path: Path) -> Path:
         "--distpath",
         str(RELEASE_DIR),
         "--workpath",
-        str(ROOT_DIR / "build"),
+        str(work_dir / "work"),
         "--specpath",
-        str(ROOT_DIR / "build"),
+        str(work_dir),
         "--collect-submodules",
         "pymupdf4llm",
     ]
@@ -114,7 +116,10 @@ def build_executable(ico_path: Path) -> Path:
     cmd.append(str(ROOT_DIR / "main.py"))
 
     print("Executando PyInstaller...")
-    subprocess.run(cmd, check=True, cwd=str(ROOT_DIR))
+    try:
+        subprocess.run(cmd, check=True, cwd=str(ROOT_DIR))
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
 
     out_exe = RELEASE_DIR / f"{exe_name}.exe"
     if not out_exe.exists():
@@ -123,9 +128,35 @@ def build_executable(ico_path: Path) -> Path:
     return out_exe
 
 
+def build_installer() -> Path | None:
+    """Compila o instalador Windows Setup via NSIS (makensis.exe), se instalado."""
+    nsi_script = ROOT_DIR / "scripts" / "installer.nsi"
+    makensis = shutil.which("makensis")
+    if not makensis:
+        for cand in (
+            Path(r"C:\Program Files (x86)\NSIS\makensis.exe"),
+            Path(r"C:\Program Files\NSIS\makensis.exe"),
+        ):
+            if cand.exists():
+                makensis = str(cand)
+                break
+    if not makensis or not nsi_script.exists():
+        print("NSIS não encontrado; pulando geração do instalador Setup.")
+        return None
+
+    print(f"Compilando instalador NSIS com {makensis}...")
+    subprocess.run([makensis, str(nsi_script)], check=True, cwd=str(ROOT_DIR))
+    setup_exe = RELEASE_DIR / f"Ginsu PDF Setup {APP_VERSION}.exe"
+    if setup_exe.exists():
+        print(f"SETUP_OK: {setup_exe} ({setup_exe.stat().st_size / (1024 * 1024):.1f} MB)")
+        return setup_exe
+    return None
+
+
 def main() -> int:
     ico = generate_ico()
     build_executable(ico)
+    build_installer()
     return 0
 
 

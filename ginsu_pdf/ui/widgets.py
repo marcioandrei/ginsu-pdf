@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import Qt, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDropEvent, QImage, QPixmap
+from PySide6.QtGui import QDesktopServices, QDragEnterEvent, QDragMoveEvent, QDropEvent, QImage, QPixmap
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -22,7 +22,62 @@ from PySide6.QtWidgets import (
 )
 
 from ginsu_pdf.icons import svg_pixmap
-from ginsu_pdf.theme import ThemeMode, get_palette
+from ginsu_pdf.theme import (
+    ThemeMode,
+    get_palette,
+    get_preferred_open_dir,
+    get_preferred_output_dir,
+    remember_open_dir,
+    remember_output_dir,
+)
+
+
+def pick_open_files(
+    parent: QWidget,
+    title: str = "Selecionar arquivo",
+    file_filter: str = "Arquivos PDF (*.pdf)",
+    multiple: bool = False,
+) -> list[str]:
+    """Abre o diálogo na última pasta usada e memoriza a pasta escolhida."""
+    start_dir = get_preferred_open_dir()
+    if multiple:
+        paths, _ = QFileDialog.getOpenFileNames(parent, title, start_dir, file_filter)
+        if paths:
+            remember_open_dir(paths[0])
+        return paths
+    path, _ = QFileDialog.getOpenFileName(parent, title, start_dir, file_filter)
+    if path:
+        remember_open_dir(path)
+        return [path]
+    return []
+
+
+def pick_output_dir(
+    parent: QWidget,
+    title: str = "Selecionar pasta de saída",
+    initial_dir: str = "",
+) -> str:
+    """Abre o seletor de pasta na pasta atual/padrão/última e memoriza a escolha."""
+    start_dir = initial_dir if (initial_dir and Path(initial_dir).is_dir()) else get_preferred_output_dir()
+    folder = QFileDialog.getExistingDirectory(parent, title, start_dir)
+    if folder:
+        remember_output_dir(folder)
+    return folder
+
+
+def pick_save_pdf(
+    parent: QWidget,
+    title: str,
+    default_filename: str,
+    fallback_dir: str | Path | None = None,
+) -> str:
+    """Abre o diálogo de salvar PDF usando pasta padrão ou última pasta de saída e memoriza a escolha."""
+    base_dir = get_preferred_output_dir(fallback_dir)
+    initial_path = str(Path(base_dir) / default_filename) if base_dir else default_filename
+    dest, _ = QFileDialog.getSaveFileName(parent, title, initial_path, "Arquivos PDF (*.pdf)")
+    if dest:
+        remember_output_dir(dest)
+    return dest
 
 
 class ToolHeader(QWidget):
@@ -97,12 +152,15 @@ class DropZone(QFrame):
             layout.setSpacing(12)
             self.icon_label = QLabel()
             self.icon_label.setFixedSize(28, 28)
+            self.icon_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             text_col = QVBoxLayout()
             text_col.setSpacing(1)
             self.lbl_title = QLabel(title)
             self.lbl_title.setProperty("role", "cardTitle")
+            self.lbl_title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             self.lbl_sub = QLabel(subtitle)
             self.lbl_sub.setProperty("role", "muted")
+            self.lbl_sub.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             text_col.addWidget(self.lbl_title)
             text_col.addWidget(self.lbl_sub)
             self.btn_pick = QPushButton("Selecionar arquivo")
@@ -119,12 +177,15 @@ class DropZone(QFrame):
             layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.icon_label = QLabel()
             self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.icon_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             self.lbl_title = QLabel(title)
             self.lbl_title.setProperty("role", "cardTitle")
             self.lbl_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.lbl_title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             self.lbl_sub = QLabel(subtitle)
             self.lbl_sub.setProperty("role", "muted")
             self.lbl_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.lbl_sub.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             self.btn_pick = QPushButton("Escolher arquivo(s)" if multiple else "Escolher PDF")
             self.btn_pick.setProperty("variant", "primary")
             self.btn_pick.clicked.connect(self._open_dialog)
@@ -147,21 +208,35 @@ class DropZone(QFrame):
         super().mousePressEvent(event)
 
     def _open_dialog(self) -> None:
-        if self._multiple:
-            paths, _ = QFileDialog.getOpenFileNames(self, "Selecionar arquivos", "", self._file_filter)
-            if paths:
-                self.files_selected.emit(paths)
-        else:
-            path, _ = QFileDialog.getOpenFileName(self, "Selecionar arquivo", "", self._file_filter)
-            if path:
-                self.files_selected.emit([path])
+        paths = pick_open_files(
+            self,
+            title="Selecionar arquivos" if self._multiple else "Selecionar arquivo",
+            file_filter=self._file_filter,
+            multiple=self._multiple,
+        )
+        if paths:
+            self.files_selected.emit(paths)
+
+    def _extract_valid_paths(self, mime_data) -> list[str]:
+        if not mime_data.hasUrls():
+            return []
+        paths = [u.toLocalFile() for u in mime_data.urls() if u.isLocalFile() and Path(u.toLocalFile()).is_file()]
+        return paths
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:  # noqa: N802
-        if event.mimeData().hasUrls():
+        if self._extract_valid_paths(event.mimeData()):
             event.acceptProposedAction()
             self.setProperty("dragActive", True)
             self.style().unpolish(self)
             self.style().polish(self)
+        else:
+            event.ignore()
+
+    def dragMoveEvent(self, event: QDragMoveEvent) -> None:  # noqa: N802
+        if self._extract_valid_paths(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
 
     def dragLeaveEvent(self, event) -> None:  # noqa: N802
         self.setProperty("dragActive", False)
@@ -172,9 +247,13 @@ class DropZone(QFrame):
         self.setProperty("dragActive", False)
         self.style().unpolish(self)
         self.style().polish(self)
-        paths = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
+        paths = self._extract_valid_paths(event.mimeData())
         if paths:
+            remember_open_dir(paths[0])
+            event.acceptProposedAction()
             self.files_selected.emit(paths if self._multiple else [paths[0]])
+        else:
+            event.ignore()
 
 
 def render_pdf_page_pixmap(pdf_path: str | Path, page_index: int, max_width: int = 110, max_height: int = 148) -> QPixmap | None:
